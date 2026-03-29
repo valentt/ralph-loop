@@ -376,13 +376,24 @@ for i in $(seq 1 $ITERATIONS); do
     echo '```'
   } > "$USER_PROMPT_TMP"
 
-  # Call Ollama via helper script (force UTF-8 for Windows)
-  if [ "$USE_TOOLS" = true ]; then
-    TOOLS_ARGS="--workspace $AGENT_DIR --max-rounds $TOOLS_MAX_ROUNDS --timeout $TOOLS_CMD_TIMEOUT"
-    [ "$TOOLS_VERBOSE" = true ] && TOOLS_ARGS="$TOOLS_ARGS --verbose"
-    RESPONSE=$(PYTHONIOENCODING=utf-8 python "$SCRIPT_DIR/ralph_ollama_toolcall.py" "$OLLAMA_URL" "$MODEL" "$SYSTEM_PROMPT_PATH" "$USER_PROMPT_TMP" --temperature "$TEMPERATURE" $TOOLS_ARGS 2>"$AGENT_DIR/ralph_error.tmp")
+  # Call LLM via helper script (force UTF-8 for Windows)
+  # Auto-detect: OpenRouter (cloud, no GPU) vs Ollama (local GPU)
+  if [[ "$OLLAMA_URL" == *"openrouter"* ]]; then
+    if [ "$USE_TOOLS" = true ]; then
+      TOOLS_ARGS="--workspace $AGENT_DIR --max-rounds $TOOLS_MAX_ROUNDS --timeout $TOOLS_CMD_TIMEOUT"
+      [ "$TOOLS_VERBOSE" = true ] && TOOLS_ARGS="$TOOLS_ARGS --verbose"
+      RESPONSE=$(PYTHONIOENCODING=utf-8 python "$SCRIPT_DIR/ralph_openrouter_toolcall.py" "$OLLAMA_URL" "$MODEL" "$SYSTEM_PROMPT_PATH" "$USER_PROMPT_TMP" --temperature "$TEMPERATURE" $TOOLS_ARGS 2>"$AGENT_DIR/ralph_error.tmp")
+    else
+      RESPONSE=$(PYTHONIOENCODING=utf-8 python "$SCRIPT_DIR/ralph_openrouter_call.py" "$OLLAMA_URL" "$MODEL" "$SYSTEM_PROMPT_PATH" "$USER_PROMPT_TMP" "$TEMPERATURE" 2>"$AGENT_DIR/ralph_error.tmp")
+    fi
   else
-    RESPONSE=$(PYTHONIOENCODING=utf-8 python "$SCRIPT_DIR/ralph_ollama_call.py" "$OLLAMA_URL" "$MODEL" "$SYSTEM_PROMPT_PATH" "$USER_PROMPT_TMP" "$TEMPERATURE" 2>"$AGENT_DIR/ralph_error.tmp")
+    if [ "$USE_TOOLS" = true ]; then
+      TOOLS_ARGS="--workspace $AGENT_DIR --max-rounds $TOOLS_MAX_ROUNDS --timeout $TOOLS_CMD_TIMEOUT"
+      [ "$TOOLS_VERBOSE" = true ] && TOOLS_ARGS="$TOOLS_ARGS --verbose"
+      RESPONSE=$(PYTHONIOENCODING=utf-8 python "$SCRIPT_DIR/ralph_ollama_toolcall.py" "$OLLAMA_URL" "$MODEL" "$SYSTEM_PROMPT_PATH" "$USER_PROMPT_TMP" --temperature "$TEMPERATURE" $TOOLS_ARGS 2>"$AGENT_DIR/ralph_error.tmp")
+    else
+      RESPONSE=$(PYTHONIOENCODING=utf-8 python "$SCRIPT_DIR/ralph_ollama_call.py" "$OLLAMA_URL" "$MODEL" "$SYSTEM_PROMPT_PATH" "$USER_PROMPT_TMP" "$TEMPERATURE" 2>"$AGENT_DIR/ralph_error.tmp")
+    fi
   fi
 
   if [ $? -eq 0 ] && [ -n "$RESPONSE" ]; then
